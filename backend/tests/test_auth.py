@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 import pytest
@@ -169,6 +170,52 @@ def test_asn_not_found(db_client: TestClient) -> None:
 @pytest.mark.parametrize("asn", ["abc", "AS4242429990", "-1", "4294967296"])
 def test_invalid_asn(client: TestClient, asn: str) -> None:
     assert client.get(f"/api/auth/asns/{asn}/methods").status_code == 422
+
+
+def test_create_challenge(client: TestClient) -> None:
+    body = {"asn": 4242429990, "mnt": "AS4242429990-MNT", "type": "ssh", "value": SSH_FP}
+    response = client.post("/api/auth/challenges", json=body)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["asn"] == 4242429990
+    assert data["mnt"] == "AS4242429990-MNT"
+    assert data["type"] == "ssh"
+    assert data["value"] == SSH_FP
+    assert re.fullmatch(r"dn42-autopeer:AS4242429990:[0-9a-f]{32}", data["challenge"])
+    assert data["id"]
+    assert data["expires_at"]
+
+
+def test_create_challenge_email(client: TestClient) -> None:
+    body = {"asn": 4242429990, "mnt": "AS4242429990-MNT", "type": "email", "value": "a@example.com"}
+    response = client.post("/api/auth/challenges", json=body)
+    assert response.status_code == 201
+    assert response.json()["challenge"] is None
+
+
+def test_challenge_is_random(client: TestClient) -> None:
+    body = {"asn": 4242429990, "mnt": "AS4242429990-MNT", "type": "pgp", "value": FP_A}
+    a = client.post("/api/auth/challenges", json=body).json()["challenge"]
+    b = client.post("/api/auth/challenges", json=body).json()["challenge"]
+    assert a != b
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"asn": -1},
+        {"asn": 4294967296},
+        {"mnt": ""},
+        {"mnt": "A" * 256},
+        {"type": "mail"},
+        {"value": ""},
+        {"value": "A" * 256},
+    ],
+)
+def test_create_challenge_invalid(client: TestClient, override: dict[str, Any]) -> None:
+    body = {"asn": 4242429990, "mnt": "AS4242429990-MNT", "type": "ssh", "value": SSH_FP}
+    response = client.post("/api/auth/challenges", json=body | override)
+    assert response.status_code == 422
 
 
 def test_ssh_fingerprint() -> None:

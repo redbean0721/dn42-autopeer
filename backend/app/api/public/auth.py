@@ -1,9 +1,12 @@
+import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth import methods
+from app.auth.challenge import new_challenge
 from app.auth.methods import MethodType
 from app.db import SessionDep
 
@@ -45,4 +48,34 @@ async def list_auth_methods(
             )
             for g in result.mnts
         ],
+    )
+
+
+class ChallengeRequest(BaseModel):
+    asn: int = Field(ge=0, le=4294967295)
+    mnt: str = Field(min_length=1, max_length=255)
+    type: MethodType
+    value: str = Field(min_length=1, max_length=255)
+
+
+class ChallengeResponse(BaseModel):
+    id: uuid.UUID
+    asn: int
+    mnt: str
+    type: MethodType
+    value: str
+    challenge: str | None
+    expires_at: datetime
+
+
+@router.post("/challenges", status_code=201)
+async def create_challenge(body: ChallengeRequest) -> ChallengeResponse:
+    return ChallengeResponse(
+        id=uuid.uuid4(),
+        asn=body.asn,
+        mnt=body.mnt,
+        type=body.type,
+        value=body.value,
+        challenge=None if body.type == "email" else new_challenge(body.asn),
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
     )
