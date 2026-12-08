@@ -23,6 +23,10 @@ spec:
         login: true
         passwordSecret:
           name: postgres-registry-sync
+      - name: geoip
+        login: true
+        passwordSecret:
+          name: postgres-geoip
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
