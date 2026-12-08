@@ -27,6 +27,7 @@ spec:
             - { name: PGHOST, value: postgres-rw }
             - { name: PGDATABASE, value: autopeer }
             - { name: PGSSLMODE, value: require }
+            - { name: REGISTRY_READER_ROLES, value: '["autopeer","geoip"]' }
             - name: PGUSER
               valueFrom: { secretKeyRef: { name: postgres-registry-sync, key: username } }
             - name: PGPASSWORD
